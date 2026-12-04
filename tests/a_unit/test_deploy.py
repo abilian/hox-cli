@@ -119,3 +119,33 @@ def test_deploy_runs_only_our_partition(sw, monkeypatch):
     # pyrefly: ignore[bad-argument-type]
     deploy.deploy(None, sw, BRANCH_URL, node, out=lambda _: None)
     assert node.args == "instance --force --only-cp slappart8"
+
+
+def test_cycle_stops_again_an_instance_it_started_even_when_its_checks_fail(
+    sw, monkeypatch
+):
+    monkeypatch.setattr(
+        status,
+        "require_instance",
+        lambda api, sw: dataclasses.replace(instance(), state="stop_requested"),
+    )
+
+    def checks_fail(*args):
+        msg = "checks: still not there"
+        raise DevError(msg)
+
+    monkeypatch.setattr(deploy, "wait_checks", checks_fail)
+    states = []
+    with pytest.raises(DevError):
+        deploy.cycle(None, sw, None, lambda name, state: states.append(state))
+    assert states == ["started", "stopped"]
+
+
+def test_cycle_leaves_a_running_instance_running(sw, monkeypatch):
+    monkeypatch.setattr(status, "require_instance", lambda api, sw: instance())
+    monkeypatch.setattr(deploy, "wait_checks", lambda *args: ["ok"])
+    states = []
+    assert deploy.cycle(None, sw, None, lambda name, state: states.append(state)) == [
+        "ok"
+    ]
+    assert states == []

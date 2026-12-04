@@ -98,3 +98,17 @@ def deploy(
             "some promises fail (see above); they may pass once the frontends are there"
         )
     return wait_checks(api, sw, node, out, sleep)
+
+
+def cycle(
+    api: Api, sw: Software, node: Node, set_state, out=print, sleep=time.sleep
+) -> list[dev.CheckResult]:
+    """A stopped instance: start it, wait for its checks, stop it again. A running one: wait for its checks."""
+    stopped = status.require_instance(api, sw).state == "stop_requested"
+    if stopped:
+        set_state(sw.instance, "started")
+    try:
+        return wait_checks(api, sw, node, out, sleep)
+    finally:
+        if stopped:
+            set_state(sw.instance, "stopped")

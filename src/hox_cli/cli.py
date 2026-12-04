@@ -677,6 +677,34 @@ def start(name: str):
     _set_state(name, "started")
 
 
+@app.command
+def cycle(*names: str) -> int:
+    """Bring stopped instances up one by one, check them, and stop them again.
+
+    An instance that runs is only checked, and keeps running.
+
+    Parameters
+    ----------
+    names
+        [software.<name>] of hox.toml, or instance names, in the order to go through.
+    """
+    config = _config()
+    api = _api(config)
+    node = Node(config.node.ssh)
+    failed = []
+    for name in names:
+        sw = config.software_named(name)
+        print(f"== {sw.instance}")
+        try:
+            _report_checks(deploy_module.cycle(api, sw, node, _set_state))
+        except DevError as e:
+            print(f"FAIL  {e}")
+            failed.append(sw.instance)
+    if failed:
+        print(f"failed: {', '.join(failed)}")
+    return 1 if failed else 0
+
+
 def _make_allocatable(software: str | None, pinned: str | None) -> None:
     config = _config()
     sw = config.software_named(software)
