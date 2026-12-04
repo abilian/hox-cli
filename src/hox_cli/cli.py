@@ -681,7 +681,8 @@ def start(name: str):
 def cycle(*names: str) -> int:
     """Bring stopped instances up one by one, check them, and stop them again.
 
-    An instance that runs is only checked, and keeps running.
+    Without names: every stopped instance of hox.toml. A named instance that
+    runs is only checked, and keeps running.
 
     Parameters
     ----------
@@ -691,6 +692,13 @@ def cycle(*names: str) -> int:
     config = _config()
     api = _api(config)
     node = Node(config.node.ssh)
+    if not names:
+        names = tuple(
+            row.software
+            for row in status_module.deployed(config, api)
+            if row.software and row.state == "stop_requested"
+        )
+        print(f"stopped: {', '.join(names) or 'none'}")
     failed = []
     for name in names:
         sw = config.software_named(name)
